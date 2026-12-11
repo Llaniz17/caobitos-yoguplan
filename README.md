@@ -7,7 +7,7 @@ Calcula **cuánto producir** (volumen bruto, lotes, horas) y **cuánta materia p
 
 ## Usar la app
 
-- En línea (GitHub Pages): ver la URL del repositorio → pestaña **Settings → Pages**, o el enlace publicado tras el deploy.
+- En línea (GitHub Pages): https://llaniz17.github.io/caobitos-yoguplan/
 - En local: abre `index.html` en el navegador (o sirve la carpeta con cualquier servidor estático).
 
 ## Qué hace

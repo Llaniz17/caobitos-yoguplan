@@ -1,0 +1,1980 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Caobitos — Planificador de Producción de Yogur</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <meta name="description" content="Caobitos: planificador industrial de yogur con fruta. Calcula producción, lotes y materias primas (BOM) a partir de pedidos." />
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & DYNAMIC FLAVOR THEME (MOBILE-FIRST)
+       ========================================================================== */
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-light: #64748b;
+
+      /* Industrial Dairy Petrol Blue & Validation Green */
+      --primary: #0f4c81;
+      --primary-dark: #0a365c;
+      --primary-soft: #eff6ff;
+      --primary-border: #bfdbfe;
+
+      --valid: #15803d;
+      --valid-soft: #f0fdf4;
+      --valid-border: #bbf7d0;
+
+      --warning: #b45309;
+      --warning-soft: #fffbeb;
+      --warning-border: #fde68a;
+
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+
+      /* Dynamic Flavor Accent (Default: Fresa) */
+      --flavor: #e11d48;
+      --flavor-soft: #fff1f2;
+      --flavor-border: #fecdd3;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07);
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    body[data-flavor="fresa"] {
+      --flavor: #e11d48;
+      --flavor-soft: #fff1f2;
+      --flavor-border: #fecdd3;
+    }
+
+    body[data-flavor="mora"] {
+      --flavor: #7e22ce;
+      --flavor-soft: #faf5ff;
+      --flavor-border: #e9d5ff;
+    }
+
+    body[data-flavor="melocoton"] {
+      --flavor: #ea580c;
+      --flavor-soft: #fff7ed;
+      --flavor-border: #fed7aa;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      font-family: var(--font-sans);
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      padding-bottom: 2.5rem;
+    }
+
+    /* ==========================================================================
+       2. COMPACT MOBILE-FIRST HEADER
+       ========================================================================== */
+    .topbar {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .topbar-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 0.75rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-sm);
+      flex-shrink: 0;
+      object-fit: cover;
+      background: #fdf2f8;
+      border: 1px solid var(--border);
+    }
+
+    .brand-text {
+      min-width: 0;
+    }
+
+    .brand-text h1 {
+      font-size: clamp(1rem, 3.8vw, 1.2rem);
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-text p {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.45rem;
+    }
+
+    .topbar-actions .btn-span-2 {
+      grid-column: span 2;
+    }
+
+    /* ==========================================================================
+       3. TOUCH-FRIENDLY BUTTONS
+       ========================================================================== */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      min-height: 44px;
+      padding: 0.55rem 0.8rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+      font-family: inherit;
+      text-align: center;
+      transition: background 0.15s ease, transform 0.1s ease;
+      width: 100%;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+    }
+
+    .btn-flavor {
+      background: var(--flavor);
+      color: #ffffff;
+    }
+
+    .btn-flavor:hover {
+      filter: brightness(0.92);
+    }
+
+    .btn-soft {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: var(--primary-border);
+    }
+
+    .btn-soft:hover {
+      background: #dbeafe;
+    }
+
+    .btn-outline {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border-color: var(--border-strong);
+    }
+
+    .btn-outline:hover {
+      background: var(--bg-subtle);
+    }
+
+    .btn-danger-soft {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: var(--danger-border);
+      min-height: 36px;
+      padding: 0.35rem 0.65rem;
+      font-size: 0.8rem;
+      width: auto;
+    }
+
+    /* ==========================================================================
+       4. MOBILE-FIRST SEGMENTED TABS NAVIGATION
+       ========================================================================== */
+    .tabs-nav-wrap {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 0.5rem 0.85rem;
+    }
+
+    .tabs-nav {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.4rem;
+    }
+
+    .tab-btn {
+      min-height: 44px;
+      padding: 0.45rem 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      text-align: center;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+      box-shadow: 0 2px 6px rgba(15, 76, 129, 0.25);
+    }
+
+    .tab-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: var(--flavor);
+      color: #ffffff;
+    }
+
+    .tab-btn.active .tab-badge {
+      background: #ffffff;
+      color: var(--primary);
+    }
+
+    /* ==========================================================================
+       5. MAIN APP SHELL & CARDS
+       ========================================================================== */
+    .app-container {
+      max-width: 1320px;
+      margin: 0.9rem auto 0;
+      padding: 0 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .card-header {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .card-body {
+      padding: 1rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+    }
+
+    .badge-flavor {
+      background: var(--flavor-soft);
+      color: var(--flavor);
+      border: 1px solid var(--flavor-border);
+    }
+
+    .badge-primary {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid var(--primary-border);
+    }
+
+    .badge-valid {
+      background: var(--valid-soft);
+      color: var(--valid);
+      border: 1px solid var(--valid-border);
+    }
+
+    /* ==========================================================================
+       6. FORM CONTROLS (44px MIN-HEIGHT & 16px FONT FOR MOBILE)
+       ========================================================================== */
+    .form-group {
+      margin-bottom: 0.9rem;
+    }
+
+    .form-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .form-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 0.35rem;
+    }
+
+    .form-hint {
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--text-light);
+    }
+
+    .form-control,
+    .form-select {
+      width: 100%;
+      min-height: 44px;
+      padding: 0.55rem 0.75rem;
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-size: 16px; /* Prevents iOS/Android auto-zoom */
+      font-family: inherit;
+      color: var(--text-main);
+      background: #ffffff;
+    }
+
+    .form-control:focus,
+    .form-select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 76, 129, 0.15);
+    }
+
+    .form-control.invalid {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+    }
+
+    .form-row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+    }
+
+    .flavor-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.45rem;
+    }
+
+    .flavor-btn {
+      min-height: 44px;
+      padding: 0.45rem 0.35rem;
+      border: 1.5px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      background: #ffffff;
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      font-family: inherit;
+    }
+
+    .flavor-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .flavor-btn.active {
+      border-color: var(--flavor);
+      background: var(--flavor-soft);
+      color: var(--flavor);
+      box-shadow: 0 0 0 2px var(--flavor-border);
+    }
+
+    .validation-box {
+      display: none;
+      margin-top: 0.85rem;
+      padding: 0.8rem 0.9rem;
+      border-radius: var(--radius-sm);
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+      font-size: 0.83rem;
+    }
+
+    .validation-box.show {
+      display: block;
+    }
+
+    .validation-box ul {
+      margin-left: 1.15rem;
+      margin-top: 0.3rem;
+    }
+
+    .form-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      margin-top: 1rem;
+      padding-top: 0.9rem;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ==========================================================================
+       7. KPI CARDS (MOBILE-FIRST FLUID TYPOGRAPHY)
+       ========================================================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.65rem;
+    }
+
+    @media (max-width: 359px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .form-row-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--primary);
+      border-radius: var(--radius-md);
+      padding: 0.85rem 0.85rem;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .kpi-card.accent-flavor {
+      border-top-color: var(--flavor);
+    }
+
+    .kpi-card.accent-valid {
+      border-top-color: var(--valid);
+    }
+
+    .kpi-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-light);
+      margin-bottom: 0.3rem;
+    }
+
+    .kpi-value {
+      font-size: clamp(1.15rem, 4.8vw, 1.55rem);
+      font-weight: 800;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+      word-break: break-word;
+    }
+
+    .kpi-sub {
+      margin-top: 0.35rem;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    /* ==========================================================================
+       8. RESPONSIVE TABLES -> STACKED CARDS ON MOBILE (< 640px)
+       ========================================================================== */
+    .responsive-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    .responsive-table th,
+    .responsive-table td {
+      padding: 0.7rem 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .responsive-table th {
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .responsive-table td.num,
+    .responsive-table th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .responsive-table tfoot td {
+      background: var(--valid-soft);
+      color: var(--valid);
+      font-weight: 800;
+      border-top: 2px solid var(--valid-border);
+      border-bottom: none;
+    }
+
+    @media (max-width: 639px) {
+      .responsive-table thead {
+        display: none;
+      }
+
+      .responsive-table,
+      .responsive-table tbody,
+      .responsive-table tfoot,
+      .responsive-table tr,
+      .responsive-table td {
+        display: block;
+        width: 100%;
+      }
+
+      .responsive-table tbody tr {
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        margin-bottom: 0.65rem;
+        padding: 0.35rem 0.65rem;
+      }
+
+      .responsive-table tbody tr:last-child {
+        margin-bottom: 0;
+      }
+
+      .responsive-table td {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 0.75rem;
+        padding: 0.42rem 0;
+        border-bottom: 1px dashed var(--border);
+        text-align: right;
+      }
+
+      .responsive-table td:last-child {
+        border-bottom: none;
+      }
+
+      .responsive-table td::before {
+        content: attr(data-label);
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: var(--text-light);
+        text-transform: uppercase;
+        text-align: left;
+        flex-shrink: 0;
+      }
+
+      .responsive-table td.cell-primary {
+        display: block;
+        text-align: left;
+        font-weight: 800;
+        color: var(--text-main);
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 0.45rem;
+        margin-bottom: 0.15rem;
+      }
+
+      .responsive-table td.cell-primary::before {
+        display: none;
+      }
+
+      .responsive-table tfoot tr {
+        background: var(--valid-soft);
+        border: 1px solid var(--valid-border);
+        border-radius: var(--radius-sm);
+        margin-top: 0.65rem;
+        padding: 0.4rem 0.65rem;
+      }
+
+      .responsive-table tfoot td {
+        border-bottom: 1px dashed var(--valid-border);
+        background: transparent;
+      }
+    }
+
+    /* ==========================================================================
+       9. PURE CSS PROPORTIONAL BARS (BOM)
+       ========================================================================== */
+    .chart-section {
+      margin-top: 1.15rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .chart-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-bottom: 0.7rem;
+    }
+
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .bar-item {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .bar-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      gap: 0.5rem;
+    }
+
+    .bar-name {
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .bar-pct {
+      font-weight: 800;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--primary);
+      transition: width 0.3s ease;
+    }
+
+    .bar-fill.is-fruit {
+      background: var(--flavor);
+    }
+
+    /* ==========================================================================
+       10. MULTI-SKU CONSOLIDATED PLAN & FORMULAS
+       ========================================================================== */
+    .empty-state {
+      text-align: center;
+      padding: 1.5rem 1rem;
+      background: var(--bg-subtle);
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      font-size: 0.86rem;
+    }
+
+    .summary-strip {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.6rem;
+      margin: 0.9rem 0;
+    }
+
+    .summary-pill {
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-border);
+      border-radius: var(--radius-sm);
+      padding: 0.7rem 0.85rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .summary-pill span {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .summary-pill strong {
+      font-size: 1.05rem;
+      color: var(--primary-dark);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .formula-step {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 0.95rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .formula-step:last-child {
+      margin-bottom: 0;
+    }
+
+    .formula-step h3 {
+      font-size: 0.86rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 0.35rem;
+    }
+
+    .formula-eq {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      background: #e0f2fe;
+      color: var(--primary-dark);
+      padding: 0.35rem 0.5rem;
+      border-radius: 6px;
+      margin-bottom: 0.35rem;
+      word-break: break-word;
+    }
+
+    .formula-live {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--valid);
+      word-break: break-word;
+    }
+
+    .callout-valid {
+      background: var(--valid-soft);
+      border: 1px solid var(--valid-border);
+      border-left: 4px solid var(--valid);
+      border-radius: var(--radius-sm);
+      padding: 0.85rem 0.95rem;
+      font-size: 0.84rem;
+      color: #14532d;
+      margin-top: 0.85rem;
+    }
+
+    /* ==========================================================================
+       11. TOAST NOTIFICATION (NO alert())
+       ========================================================================== */
+    .toast {
+      position: fixed;
+      bottom: 1rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 0.7rem 1rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 100;
+      max-width: calc(100vw - 2rem);
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ==========================================================================
+       12. TABLET & DESKTOP BREAKPOINTS (>= 768px & >= 1024px)
+       ========================================================================== */
+    @media (min-width: 768px) {
+      .topbar-inner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.85rem 1.25rem;
+      }
+
+      .topbar-actions {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+      }
+
+      .topbar-actions .btn {
+        width: auto;
+        min-height: 40px;
+        padding: 0.45rem 0.9rem;
+      }
+
+      .tabs-nav {
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .summary-strip {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .summary-pill {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .app-container {
+        display: grid;
+        grid-template-columns: 360px 1fr;
+        gap: 1.25rem;
+        align-items: start;
+        padding: 0 1.25rem;
+      }
+
+      /* On desktop, keep parameters always visible on the left */
+      .desktop-sidebar {
+        position: sticky;
+        top: 5.2rem;
+      }
+
+      .kpi-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .subgrid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+    }
+
+    /* ==========================================================================
+       13. PRINT STYLES (CLEAN PRODUCTION ORDER PDF)
+       ========================================================================== */
+    .print-header {
+      display: none;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        color: #000000;
+        padding: 0;
+      }
+
+      .topbar,
+      .tabs-nav-wrap,
+      .no-print,
+      .form-actions,
+      .toast {
+        display: none !important;
+      }
+
+      .print-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-bottom: 2px solid #0f4c81;
+        padding-bottom: 0.6rem;
+        margin-bottom: 1rem;
+      }
+
+      .app-container {
+        display: block !important;
+        padding: 0;
+        margin: 0;
+      }
+
+      /* Show all tabs unfolded when printing */
+      .tab-panel {
+        display: flex !important;
+        margin-bottom: 1rem;
+      }
+
+      .card, .kpi-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        break-inside: avoid;
+      }
+
+      .kpi-grid {
+        grid-template-columns: repeat(4, 1fr) !important;
+      }
+    }
+  </style>
+</head>
+<body data-flavor="fresa">
+
+  <!-- TOP HEADER -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-row">
+        <div class="brand">
+          <img class="brand-logo" src="assets/logo.svg" width="44" height="44" alt="Logo Caobitos" />
+          <div class="brand-text">
+            <h1>Caobitos</h1>
+            <p>Yogur con fruta · Planificador de producción</p>
+          </div>
+        </div>
+        <span class="badge badge-flavor" id="headerFlavorBadge">Fresa</span>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-flavor btn-span-2" id="btnAddConsolidated">
+          + Agregar al Plan
+        </button>
+        <button type="button" class="btn btn-soft" id="btnExportCsv">
+          Exportar CSV
+        </button>
+        <button type="button" class="btn btn-primary" id="btnPrint">
+          Imprimir / PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- SEGMENTED TABS NAVIGATION -->
+  <nav class="tabs-nav-wrap" aria-label="Secciones de la aplicación">
+    <div class="tabs-nav" role="tablist">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="tab-pedido">
+        1. Pedido y Cálculo
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tab-bom">
+        2. Ficha Técnica (BOM)
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tab-multi">
+        3. Plan Multi-SKU <span class="tab-badge" id="multiBadge">0</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tab-formulas">
+        4. Fórmulas y Validación
+      </button>
+    </div>
+  </nav>
+
+  <!-- PRINT-ONLY HEADER -->
+  <div class="print-header">
+    <div>
+      <h2 style="font-size:1.3rem; color:#0f4c81;">ORDEN DE PRODUCCIÓN — CAOBITOS</h2>
+      <p style="font-size:0.82rem; color:#475569;">Lácteos Caobitos | Yogur batido con fruta (mora / fresa / melocotón)</p>
+    </div>
+    <div style="text-align:right; font-size:0.8rem;">
+      <div><strong>Fecha:</strong> <span id="printDate"></span></div>
+      <div><strong>SKU Activo:</strong> <span id="printSku"></span></div>
+    </div>
+  </div>
+
+  <!-- MAIN RESPONSIVE CONTAINER -->
+  <main class="app-container">
+
+    <!-- PARAMETERS PANEL (Visible in Tab 1 on Mobile, Pinned Left on Desktop >= 1024px) -->
+    <aside class="desktop-sidebar" id="paramsPanel">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Parámetros del Pedido</h2>
+          <span class="badge badge-valid">Cálculo en vivo</span>
+        </div>
+        <div class="card-body">
+          <form id="productionForm" novalidate>
+            <!-- Sabor -->
+            <div class="form-group">
+              <label class="form-label">Sabor de yogur</label>
+              <div class="flavor-selector" role="radiogroup" aria-label="Sabor">
+                <button type="button" class="flavor-btn active" data-flavor="fresa">
+                  <span class="flavor-dot" style="background:#e11d48"></span> Fresa
+                </button>
+                <button type="button" class="flavor-btn" data-flavor="mora">
+                  <span class="flavor-dot" style="background:#7e22ce"></span> Mora
+                </button>
+                <button type="button" class="flavor-btn" data-flavor="melocoton">
+                  <span class="flavor-dot" style="background:#ea580c"></span> Melocotón
+                </button>
+              </div>
+              <input type="hidden" id="flavorInput" value="fresa" />
+            </div>
+
+            <!-- Presentación -->
+            <div class="form-group">
+              <label class="form-label" for="presentationInput">
+                Presentación comercial
+                <span class="form-hint">Volumen unitario</span>
+              </label>
+              <select id="presentationInput" class="form-select">
+                <option value="0.25">250 mL (0.25 L)</option>
+                <option value="0.50" selected>500 mL (0.50 L)</option>
+                <option value="1.00">1 L (1.00 L)</option>
+              </select>
+            </div>
+
+            <!-- Cantidad -->
+            <div class="form-group">
+              <label class="form-label" for="quantityInput">
+                Cantidad pedida (unidades)
+                <span class="form-hint">Entero &gt; 0</span>
+              </label>
+              <input type="number" id="quantityInput" class="form-control" value="1200" min="1" step="1" inputmode="numeric" required />
+            </div>
+
+            <!-- Mermas -->
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="processLossInput">
+                  Merma proceso (%)
+                  <span class="form-hint">0–50%</span>
+                </label>
+                <input type="number" id="processLossInput" class="form-control" value="4.0" min="0" max="50" step="0.1" inputmode="decimal" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="packLossInput">
+                  Merma empaque (%)
+                  <span class="form-hint">0–50%</span>
+                </label>
+                <input type="number" id="packLossInput" class="form-control" value="2.0" min="0" max="50" step="0.1" inputmode="decimal" required />
+              </div>
+            </div>
+
+            <!-- Tanque y Horas -->
+            <div class="form-row-2">
+              <div class="form-group">
+                <label class="form-label" for="tankCapacityInput">
+                  Tanque (L/lote)
+                  <span class="form-hint">&gt; 0 L</span>
+                </label>
+                <input type="number" id="tankCapacityInput" class="form-control" value="500" min="1" step="1" inputmode="decimal" required />
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="hoursPerLotInput">
+                  Horas / lote (h)
+                  <span class="form-hint">&gt; 0 h</span>
+                </label>
+                <input type="number" id="hoursPerLotInput" class="form-control" value="6.0" min="0.1" step="0.5" inputmode="decimal" required />
+              </div>
+            </div>
+
+            <!-- Validation Errors -->
+            <div class="validation-box" id="validationBox" role="alert">
+              <strong>Corrige los siguientes valores:</strong>
+              <ul id="validationList"></ul>
+            </div>
+
+            <!-- Actions -->
+            <div class="form-actions">
+              <button type="button" class="btn btn-primary" id="btnLoadTest">
+                Cargar Caso de Prueba Verificado
+              </button>
+              <button type="button" class="btn btn-outline" id="btnReset">
+                Restablecer Valores
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT / TABBED CONTENT AREA -->
+    <section class="content-area">
+
+      <!-- TAB 1: PEDIDO Y CÁLCULO (KPIs + EMPAQUE) -->
+      <div class="tab-panel active" id="tab-pedido" role="tabpanel">
+        <!-- KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Volumen Neto</div>
+            <div class="kpi-value" id="kpiNetVol">0.00 L</div>
+            <div class="kpi-sub" id="kpiNetSub">1,200 uds × 500 mL</div>
+          </div>
+          <div class="kpi-card accent-flavor">
+            <div class="kpi-label">Volumen Bruto</div>
+            <div class="kpi-value" id="kpiGrossVol">0.00 L</div>
+            <div class="kpi-sub" id="kpiGrossMass">Masa: 0.00 kg (ρ=1.05)</div>
+          </div>
+          <div class="kpi-card accent-valid">
+            <div class="kpi-label">Lotes Necesarios</div>
+            <div class="kpi-value" id="kpiLots">0</div>
+            <div class="kpi-sub" id="kpiLotsSub">Ocup: 0% | Últ: 0 L</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Horas Totales</div>
+            <div class="kpi-value" id="kpiHours">0.00 h</div>
+            <div class="kpi-sub" id="kpiShifts">0.00 turnos de 8 h</div>
+          </div>
+        </div>
+
+        <!-- Packaging Table -->
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Insumos de Empaque y Rotulado</h2>
+            <span class="badge badge-primary" id="packLossBadge">Merma: 2.0%</span>
+          </div>
+          <div class="card-body">
+            <table class="responsive-table">
+              <thead>
+                <tr>
+                  <th>Insumo de Empaque</th>
+                  <th class="num">Pedido Neto</th>
+                  <th class="num">Respaldo Merma</th>
+                  <th class="num">Total a Comprar</th>
+                </tr>
+              </thead>
+              <tbody id="packTableBody"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+
+      <!-- TAB 2: FICHA TÉCNICA (BOM) -->
+      <div class="tab-panel" id="tab-bom" role="tabpanel">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Ficha Técnica de Materias Primas (BOM)</h2>
+            <span class="badge badge-valid" id="bomMassBadge">Base: 0.00 kg</span>
+          </div>
+          <div class="card-body">
+            <table class="responsive-table">
+              <thead>
+                <tr>
+                  <th>Ingrediente</th>
+                  <th class="num">% p/p</th>
+                  <th class="num">Total (kg)</th>
+                  <th class="num">Equivalencia</th>
+                  <th class="num">Por lote (kg)</th>
+                </tr>
+              </thead>
+              <tbody id="bomTableBody"></tbody>
+              <tfoot id="bomTableFoot"></tfoot>
+            </table>
+
+            <!-- Pure CSS Proportional Bars -->
+            <div class="chart-section">
+              <div class="chart-title">Distribución Porcentual de la Receta (% p/p)</div>
+              <div class="bar-list" id="bomBarChart"></div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- TAB 3: PLAN CONSOLIDADO MULTI-SKU -->
+      <div class="tab-panel" id="tab-multi" role="tabpanel">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Plan Consolidado Multi-SKU</h2>
+            <button type="button" class="btn btn-danger-soft" id="btnClearConsolidated" style="display:none;">
+              Limpiar Todo
+            </button>
+          </div>
+          <div class="card-body" id="consolidatedContainer">
+            <div class="empty-state">
+              No hay pedidos agregados aún. Configura un pedido y presiona <strong>"+ Agregar al Plan"</strong> para consolidar compras de varios sabores y presentaciones.
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- TAB 4: FÓRMULAS Y VALIDACIÓN TÉCNICA -->
+      <div class="tab-panel" id="tab-formulas" role="tabpanel">
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Fórmulas y Validación Técnica en Vivo</h2>
+            <span class="badge badge-valid">Sustitución en tiempo real</span>
+          </div>
+          <div class="card-body">
+            <div id="liveFormulasContainer"></div>
+            <div class="callout-valid">
+              <strong>Validación de Ingeniería (Balance de Masa):</strong><br/>
+              Dividir por <code>(1 − merma/100)</code> garantiza que, tras aplicar la pérdida real sobre el volumen inicial que ingresa al proceso, el volumen útil recuperado sea exactamente igual al volumen pedido por el cliente, evitando faltantes en despacho.
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Caso de prueba verificado (Caobitos)</h2>
+            <span class="badge badge-primary">Criterio académico 15%</span>
+          </div>
+          <div class="card-body" style="font-size:0.9rem; color:var(--text-muted); line-height:1.5;">
+            <p style="margin-bottom:0.75rem;"><strong style="color:var(--text-main);">Pedido:</strong> 1 200 unidades · Fresa · 500 mL · merma proceso 4 % · merma empaque 2 % · tanque 500 L · 6 h/lote.</p>
+            <ol style="margin-left:1.2rem; margin-bottom:0.75rem;">
+              <li>V<sub>neto</sub> = 1 200 × 0,50 = <strong>600,00 L</strong></li>
+              <li>V<sub>bruto</sub> = 600 / (1 − 0,04) = <strong>625,00 L</strong></li>
+              <li>M<sub>bruta</sub> = 625 × 1,05 = <strong>656,25 kg</strong></li>
+              <li>Leche (77,60 %) = 656,25 × 0,7760 = <strong>509,25 kg</strong> ≈ 494,42 L (ρ=1,03)</li>
+              <li>Lotes = ⌈625 / 500⌉ = <strong>2</strong> · Horas = 2 × 6 = <strong>12 h</strong></li>
+              <li>Empaques = ⌈1 200 / 0,98⌉ = <strong>1 225 uds</strong> (+25 respaldo)</li>
+            </ol>
+            <p>Comprueba pulsando <strong>“Cargar Caso de Prueba Verificado”</strong> y contrastando KPIs / BOM con este cálculo manual.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2 class="card-title">Uso de IA e iteración</h2>
+            <span class="badge badge-flavor">Criterio académico 20%</span>
+          </div>
+          <div class="card-body" style="font-size:0.88rem; color:var(--text-muted); line-height:1.5;">
+            <p style="margin-bottom:0.65rem;"><strong style="color:var(--text-main);">Prompt 1 (diseño):</strong> crear una app web de planificación de yogur que, a partir del pedido del cliente, calcule volumen bruto con merma, lotes por capacidad de tanque y BOM por ficha técnica % p/p.</p>
+            <p style="margin-bottom:0.65rem;"><strong style="color:var(--text-main);">Prompt 2 (depuración):</strong> corregir que el cálculo no se actualizaba al abrir el archivo (inicialización al final del script, no solo en DOMContentLoaded) y endurecer la validación de enteros en cantidad pedida.</p>
+            <p style="margin-bottom:0.65rem;"><strong style="color:var(--text-main);">Prompt 3 (mejora):</strong> rebrand a empresa ficticia Caobitos, logo yogur mora/fresa, caso de prueba documentado y despliegue estático en GitHub Pages.</p>
+            <p><strong style="color:var(--text-main);">Ajuste verificado:</strong> la merma se aplica como división por (1 − merma/100) —no como suma lineal— para no subestimar materia prima ni generar faltantes de despacho.</p>
+          </div>
+        </article>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    /* ==========================================================================
+       1. ENGINEERING CONSTANTS & EXACT RECIPES (SUM = 100.00% p/p)
+       ========================================================================== */
+    const RHO_YOGURT = 1.05; // kg/L
+    const RHO_MILK = 1.03;   // kg/L
+
+    const FLAVORS = {
+      fresa: {
+        name: "Fresa",
+        recipe: [
+          { key: "leche_fluida", name: "Leche fluida entera pasteurizada", pct: 77.60, isMilk: true },
+          { key: "prep_fresa", name: "Preparado de fresa (60°Brix)", pct: 12.00, isFruit: true },
+          { key: "azucar", name: "Azúcar refinada", pct: 6.00 },
+          { key: "leche_polvo", name: "Leche en polvo descremada", pct: 3.50 },
+          { key: "estabilizante", name: "Estabilizante (pectina/almidón modificado)", pct: 0.70 },
+          { key: "cultivo", name: "Cultivo láctico termófilo", pct: 0.20 }
+        ]
+      },
+      mora: {
+        name: "Mora",
+        recipe: [
+          { key: "leche_fluida", name: "Leche fluida entera pasteurizada", pct: 76.60, isMilk: true },
+          { key: "prep_mora", name: "Preparado de mora (60°Brix)", pct: 12.50, isFruit: true },
+          { key: "azucar", name: "Azúcar refinada", pct: 6.50 },
+          { key: "leche_polvo", name: "Leche en polvo descremada", pct: 3.50 },
+          { key: "estabilizante", name: "Estabilizante (pectina/almidón modificado)", pct: 0.70 },
+          { key: "cultivo", name: "Cultivo láctico termófilo", pct: 0.20 }
+        ]
+      },
+      melocoton: {
+        name: "Melocotón",
+        recipe: [
+          { key: "leche_fluida", name: "Leche fluida entera pasteurizada", pct: 77.90, isMilk: true },
+          { key: "prep_melocoton", name: "Preparado de melocotón (60°Brix)", pct: 12.00, isFruit: true },
+          { key: "azucar", name: "Azúcar refinada", pct: 5.70 },
+          { key: "leche_polvo", name: "Leche en polvo descremada", pct: 3.50 },
+          { key: "estabilizante", name: "Estabilizante (pectina/almidón modificado)", pct: 0.70 },
+          { key: "cultivo", name: "Cultivo láctico termófilo", pct: 0.20 }
+        ]
+      }
+    };
+
+    const PRESENTATION_LABELS = {
+      "0.25": "250 mL",
+      "0.50": "500 mL",
+      "1.00": "1 L"
+    };
+
+    const VERIFIED_TEST_CASE = {
+      flavor: "fresa",
+      presentation: "0.50",
+      quantity: 1200,
+      processLoss: 4.0,
+      packLoss: 2.0,
+      tankCapacity: 500,
+      hoursPerLot: 6.0
+    };
+
+    // State
+    let activeTabId = "tab-pedido";
+    let currentResult = null;
+    let consolidatedOrders = [];
+
+    /* ==========================================================================
+       2. DOM REFERENCES
+       ========================================================================== */
+    const flavorInput = document.getElementById("flavorInput");
+    const flavorBtns = document.querySelectorAll(".flavor-btn");
+    const headerFlavorBadge = document.getElementById("headerFlavorBadge");
+    const presentationInput = document.getElementById("presentationInput");
+    const quantityInput = document.getElementById("quantityInput");
+    const processLossInput = document.getElementById("processLossInput");
+    const packLossInput = document.getElementById("packLossInput");
+    const tankCapacityInput = document.getElementById("tankCapacityInput");
+    const hoursPerLotInput = document.getElementById("hoursPerLotInput");
+
+    const validationBox = document.getElementById("validationBox");
+    const validationList = document.getElementById("validationList");
+    const paramsPanel = document.getElementById("paramsPanel");
+
+    const tabBtns = document.querySelectorAll(".tab-btn");
+    const tabPanels = document.querySelectorAll(".tab-panel");
+    const multiBadge = document.getElementById("multiBadge");
+
+    const kpiNetVol = document.getElementById("kpiNetVol");
+    const kpiNetSub = document.getElementById("kpiNetSub");
+    const kpiGrossVol = document.getElementById("kpiGrossVol");
+    const kpiGrossMass = document.getElementById("kpiGrossMass");
+    const kpiLots = document.getElementById("kpiLots");
+    const kpiLotsSub = document.getElementById("kpiLotsSub");
+    const kpiHours = document.getElementById("kpiHours");
+    const kpiShifts = document.getElementById("kpiShifts");
+
+    const packLossBadge = document.getElementById("packLossBadge");
+    const packTableBody = document.getElementById("packTableBody");
+
+    const bomMassBadge = document.getElementById("bomMassBadge");
+    const bomTableBody = document.getElementById("bomTableBody");
+    const bomTableFoot = document.getElementById("bomTableFoot");
+    const bomBarChart = document.getElementById("bomBarChart");
+
+    const consolidatedContainer = document.getElementById("consolidatedContainer");
+    const btnClearConsolidated = document.getElementById("btnClearConsolidated");
+    const liveFormulasContainer = document.getElementById("liveFormulasContainer");
+    const toastEl = document.getElementById("toast");
+
+    /* ==========================================================================
+       3. HELPERS & TOAST
+       ========================================================================== */
+    const fmtDec = (val, d = 2) =>
+      Number(val).toLocaleString("en-US", {
+        minimumFractionDigits: d,
+        maximumFractionDigits: d
+      });
+
+    const fmtInt = (val) => Math.round(Number(val)).toLocaleString("en-US");
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+    }
+
+    /* ==========================================================================
+       4. RESPONSIVE TAB NAVIGATION (MOBILE vs DESKTOP)
+       ========================================================================== */
+    function syncParamsVisibility() {
+      const isDesktop = window.innerWidth >= 1024;
+      if (isDesktop) {
+        paramsPanel.style.display = "block";
+      } else {
+        paramsPanel.style.display = activeTabId === "tab-pedido" ? "block" : "none";
+      }
+    }
+
+    function switchTab(tabId) {
+      activeTabId = tabId;
+      tabBtns.forEach(btn => {
+        const isActive = btn.dataset.tab === tabId;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-selected", String(isActive));
+      });
+      tabPanels.forEach(panel => {
+        panel.classList.toggle("active", panel.id === tabId);
+      });
+      syncParamsVisibility();
+    }
+
+    tabBtns.forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+    window.addEventListener("resize", syncParamsVisibility);
+
+    /* ==========================================================================
+       5. VALIDATION & CALCULATION ENGINE
+       ========================================================================== */
+    function validateInputs() {
+      const errors = [];
+      const qtyRaw = quantityInput.value.trim();
+      const qty = Number(qtyRaw);
+      const procLoss = Number(processLossInput.value);
+      const packLoss = Number(packLossInput.value);
+      const tankCap = Number(tankCapacityInput.value);
+      const hoursLot = Number(hoursPerLotInput.value);
+
+      [quantityInput, processLossInput, packLossInput, tankCapacityInput, hoursPerLotInput]
+        .forEach(el => el.classList.remove("invalid"));
+
+      if (!qtyRaw || !Number.isFinite(qty) || qty <= 0 || Math.floor(qty) !== qty) {
+        errors.push("La cantidad pedida debe ser un número entero mayor a 0.");
+        quantityInput.classList.add("invalid");
+      }
+      if (processLossInput.value.trim() === "" || isNaN(procLoss) || procLoss < 0 || procLoss > 50) {
+        errors.push("La merma de proceso debe estar entre 0% y 50%.");
+        processLossInput.classList.add("invalid");
+      }
+      if (packLossInput.value.trim() === "" || isNaN(packLoss) || packLoss < 0 || packLoss > 50) {
+        errors.push("La merma de empaque debe estar entre 0% y 50%.");
+        packLossInput.classList.add("invalid");
+      }
+      if (tankCapacityInput.value.trim() === "" || isNaN(tankCap) || tankCap <= 0) {
+        errors.push("La capacidad de tanque debe ser mayor a 0 L.");
+        tankCapacityInput.classList.add("invalid");
+      }
+      if (hoursPerLotInput.value.trim() === "" || isNaN(hoursLot) || hoursLot <= 0) {
+        errors.push("Las horas por lote deben ser mayores a 0 h.");
+        hoursPerLotInput.classList.add("invalid");
+      }
+
+      if (errors.length > 0) {
+        validationList.innerHTML = errors.map(e => `<li>${e}</li>`).join("");
+        validationBox.classList.add("show");
+        return null;
+      }
+
+      validationBox.classList.remove("show");
+      return {
+        flavor: flavorInput.value,
+        presentationKey: presentationInput.value,
+        presentationL: Number(presentationInput.value),
+        presentationLabel: PRESENTATION_LABELS[presentationInput.value],
+        quantity: qty,
+        processLoss: procLoss,
+        packLoss: packLoss,
+        tankCapacity: tankCap,
+        hoursPerLot: hoursLot
+      };
+    }
+
+    function calculateProduction(params) {
+      const vNet = params.quantity * params.presentationL;
+      const vGross = vNet / (1 - params.processLoss / 100);
+      const mGross = vGross * RHO_YOGURT;
+      const lots = Math.ceil(vGross / params.tankCapacity);
+      const utilizationPct = (vGross / (lots * params.tankCapacity)) * 100;
+      const lastLotVol = vGross - (lots - 1) * params.tankCapacity;
+      const totalHours = lots * params.hoursPerLot;
+      const shifts8h = totalHours / 8;
+
+      const packTotal = Math.ceil(params.quantity / (1 - params.packLoss / 100));
+      const packBackup = packTotal - params.quantity;
+
+      const flavorData = FLAVORS[params.flavor];
+      const bomItems = flavorData.recipe.map(item => {
+        const kgTotal = mGross * (item.pct / 100);
+        const kgPerLot = kgTotal / lots;
+        let equiv = "—";
+        if (item.isMilk) {
+          equiv = `${fmtDec(kgTotal / RHO_MILK)} L`;
+        } else if (kgTotal < 10) {
+          equiv = `${fmtDec(kgTotal * 1000)} g`;
+        }
+        return { ...item, kgTotal, kgPerLot, equiv };
+      });
+
+      const packagingItems = [
+        {
+          key: `envase_${params.presentationKey}`,
+          name: `Envase plástico (${params.presentationLabel})`,
+          net: params.quantity,
+          backup: packBackup,
+          total: packTotal
+        },
+        {
+          key: "tapa_precinto",
+          name: "Tapa con precinto de seguridad",
+          net: params.quantity,
+          backup: packBackup,
+          total: packTotal
+        },
+        {
+          key: `etiqueta_${params.flavor}_${params.presentationKey}`,
+          name: `Etiqueta ${flavorData.name} ${params.presentationLabel}`,
+          net: params.quantity,
+          backup: packBackup,
+          total: packTotal
+        }
+      ];
+
+      return {
+        params,
+        flavorName: flavorData.name,
+        vNet,
+        vGross,
+        mGross,
+        lots,
+        utilizationPct,
+        lastLotVol,
+        totalHours,
+        shifts8h,
+        packTotal,
+        packBackup,
+        bomItems,
+        packagingItems
+      };
+    }
+
+    /* ==========================================================================
+       6. RENDER UI
+       ========================================================================== */
+    function renderResults(res) {
+      // KPIs
+      kpiNetVol.textContent = `${fmtDec(res.vNet)} L`;
+      kpiNetSub.textContent = `${fmtInt(res.params.quantity)} uds × ${res.params.presentationLabel}`;
+
+      kpiGrossVol.textContent = `${fmtDec(res.vGross)} L`;
+      kpiGrossMass.textContent = `Masa: ${fmtDec(res.mGross)} kg (ρ=1.05)`;
+
+      kpiLots.textContent = fmtInt(res.lots);
+      kpiLotsSub.textContent = `Ocup: ${fmtDec(res.utilizationPct)}% | Últ: ${fmtDec(res.lastLotVol)} L`;
+
+      kpiHours.textContent = `${fmtDec(res.totalHours)} h`;
+      kpiShifts.textContent = `${fmtDec(res.shifts8h)} turnos de 8 h`;
+
+      // Print Metadata
+      document.getElementById("printDate").textContent = new Date().toLocaleString("es-ES");
+      document.getElementById("printSku").textContent =
+        `Yogur ${res.flavorName} ${res.params.presentationLabel} (${fmtInt(res.params.quantity)} uds)`;
+
+      // Packaging Table
+      packLossBadge.textContent = `Merma: ${fmtDec(res.params.packLoss, 1)}%`;
+      packTableBody.innerHTML = res.packagingItems.map(p => `
+        <tr>
+          <td class="cell-primary" data-label="Insumo">${p.name}</td>
+          <td class="num" data-label="Pedido Neto">${fmtInt(p.net)} uds</td>
+          <td class="num" data-label="Respaldo Merma" style="color:var(--warning);font-weight:700;">+${fmtInt(p.backup)} uds</td>
+          <td class="num" data-label="Total a Comprar"><strong>${fmtInt(p.total)} uds</strong></td>
+        </tr>
+      `).join("");
+
+      // BOM Table
+      bomMassBadge.textContent = `Base: ${fmtDec(res.mGross)} kg`;
+      bomTableBody.innerHTML = res.bomItems.map(item => `
+        <tr>
+          <td class="cell-primary" data-label="Ingrediente">${item.name}</td>
+          <td class="num" data-label="% p/p">${fmtDec(item.pct)}%</td>
+          <td class="num" data-label="Total (kg)"><strong>${fmtDec(item.kgTotal)} kg</strong></td>
+          <td class="num" data-label="Equivalencia">${item.equiv}</td>
+          <td class="num" data-label="Por lote">${fmtDec(item.kgPerLot)} kg</td>
+        </tr>
+      `).join("");
+
+      const sumPct = res.bomItems.reduce((acc, i) => acc + i.pct, 0);
+      const sumKg = res.bomItems.reduce((acc, i) => acc + i.kgTotal, 0);
+      const sumKgLot = res.bomItems.reduce((acc, i) => acc + i.kgPerLot, 0);
+
+      bomTableFoot.innerHTML = `
+        <tr>
+          <td class="cell-primary">TOTAL BALANCE DE MASA</td>
+          <td class="num" data-label="% p/p">${fmtDec(sumPct)}%</td>
+          <td class="num" data-label="Total (kg)">${fmtDec(sumKg)} kg</td>
+          <td class="num" data-label="Equivalencia">—</td>
+          <td class="num" data-label="Por lote">${fmtDec(sumKgLot)} kg</td>
+        </tr>
+      `;
+
+      // Pure CSS Proportional Bars
+      bomBarChart.innerHTML = res.bomItems.map(item => `
+        <div class="bar-item">
+          <div class="bar-header">
+            <span class="bar-name">${item.name}</span>
+            <span class="bar-pct">${fmtDec(item.pct)}%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill ${item.isFruit ? "is-fruit" : ""}" style="width:${Math.max(item.pct, 0.8)}%"></div>
+          </div>
+        </div>
+      `).join("");
+
+      // Live Substituted Formulas
+      const p = res.params;
+      const milkItem = res.bomItems[0];
+      liveFormulasContainer.innerHTML = `
+        <div class="formula-step">
+          <h3>1. Volumen Neto Pedido</h3>
+          <div class="formula-eq">V_neto = Unidades × Presentación (L)</div>
+          <div class="formula-live">V_neto = ${fmtInt(p.quantity)} × ${p.presentationL.toFixed(2)} L = ${fmtDec(res.vNet)} L</div>
+        </div>
+        <div class="formula-step">
+          <h3>2. Volumen Bruto (Rendimiento Real)</h3>
+          <div class="formula-eq">V_bruto = V_neto / (1 − Merma_proceso / 100)</div>
+          <div class="formula-live">V_bruto = ${fmtDec(res.vNet)} / (1 − ${fmtDec(p.processLoss, 1)}/100) = ${fmtDec(res.vGross)} L</div>
+        </div>
+        <div class="formula-step">
+          <h3>3. Masa Bruta Total y Conversión de Leche</h3>
+          <div class="formula-eq">M_bruta = V_bruto × 1.05 kg/L | V_leche = M_leche / 1.03 kg/L</div>
+          <div class="formula-live">M_bruta = ${fmtDec(res.vGross)} × 1.05 = ${fmtDec(res.mGross)} kg | Leche = ${fmtDec(milkItem.kgTotal)} kg (${milkItem.equiv})</div>
+        </div>
+        <div class="formula-step">
+          <h3>4. Lotes, Ocupación y Horas de Planta</h3>
+          <div class="formula-eq">Lotes = ⌈ V_bruto / Cap_tanque ⌉ | Horas = Lotes × h/lote</div>
+          <div class="formula-live">Lotes = ⌈ ${fmtDec(res.vGross)} / ${fmtDec(p.tankCapacity, 0)} ⌉ = ${res.lots} lotes (${fmtDec(res.utilizationPct)}% ocup., último lote ${fmtDec(res.lastLotVol)} L) | Horas = ${res.lots} × ${fmtDec(p.hoursPerLot, 1)} = ${fmtDec(res.totalHours)} h (${fmtDec(res.shifts8h)} turnos)</div>
+        </div>
+        <div class="formula-step">
+          <h3>5. Insumos de Empaque (Redondeo Techo)</h3>
+          <div class="formula-eq">Uds_empaque = ⌈ Unidades / (1 − Merma_empaque / 100) ⌉</div>
+          <div class="formula-live">Uds_empaque = ⌈ ${fmtInt(p.quantity)} / (1 − ${fmtDec(p.packLoss, 1)}/100) ⌉ = ${fmtInt(res.packTotal)} uds (+${fmtInt(res.packBackup)} respaldo)</div>
+        </div>
+      `;
+    }
+
+    function updateApp() {
+      const params = validateInputs();
+      if (!params) {
+        currentResult = null;
+        return;
+      }
+      currentResult = calculateProduction(params);
+      renderResults(currentResult);
+    }
+
+    /* ==========================================================================
+       7. CONSOLIDATED MULTI-SKU PLAN
+       ========================================================================== */
+    function renderConsolidated() {
+      multiBadge.textContent = String(consolidatedOrders.length);
+
+      if (consolidatedOrders.length === 0) {
+        btnClearConsolidated.style.display = "none";
+        consolidatedContainer.innerHTML = `
+          <div class="empty-state">
+            No hay pedidos agregados aún. Configura un pedido y presiona <strong>"+ Agregar al Plan"</strong> para consolidar compras de varios sabores y presentaciones.
+          </div>
+        `;
+        return;
+      }
+
+      btnClearConsolidated.style.display = "inline-flex";
+
+      let totalGrossVol = 0;
+      let totalLots = 0;
+      let totalHours = 0;
+      const rawTotals = new Map();
+      const packTotals = new Map();
+
+      consolidatedOrders.forEach(order => {
+        totalGrossVol += order.vGross;
+        totalLots += order.lots;
+        totalHours += order.totalHours;
+
+        order.bomItems.forEach(item => {
+          const cur = rawTotals.get(item.key) || { name: item.name, kg: 0, isMilk: item.isMilk };
+          cur.kg += item.kgTotal;
+          rawTotals.set(item.key, cur);
+        });
+
+        order.packagingItems.forEach(p => {
+          const cur = packTotals.get(p.key) || { name: p.name, total: 0 };
+          cur.total += p.total;
+          packTotals.set(p.key, cur);
+        });
+      });
+
+      const orderRows = consolidatedOrders.map((o, i) => `
+        <tr>
+          <td class="cell-primary">Yogur ${o.flavorName} ${o.params.presentationLabel}</td>
+          <td class="num" data-label="Pedido">${fmtInt(o.params.quantity)} uds</td>
+          <td class="num" data-label="Vol. Bruto">${fmtDec(o.vGross)} L</td>
+          <td class="num" data-label="Lotes">${o.lots}</td>
+          <td class="num" data-label="Horas">${fmtDec(o.totalHours)} h</td>
+          <td class="num" data-label="Acción">
+            <button type="button" class="btn btn-danger-soft" onclick="removeConsolidated(${i})">Eliminar</button>
+          </td>
+        </tr>
+      `).join("");
+
+      const rawRows = Array.from(rawTotals.values()).map(r => {
+        const extra = r.isMilk ? ` (${fmtDec(r.kg / RHO_MILK)} L)` : (r.kg < 10 ? ` (${fmtDec(r.kg * 1000)} g)` : "");
+        return `
+          <tr>
+            <td class="cell-primary">${r.name}</td>
+            <td class="num" data-label="Total Requerido"><strong>${fmtDec(r.kg)} kg</strong>${extra}</td>
+          </tr>
+        `;
+      }).join("");
+
+      const packRows = Array.from(packTotals.values()).map(p => `
+        <tr>
+          <td class="cell-primary">${p.name}</td>
+          <td class="num" data-label="Total a Comprar"><strong>${fmtInt(p.total)} uds</strong></td>
+        </tr>
+      `).join("");
+
+      consolidatedContainer.innerHTML = `
+        <table class="responsive-table">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th class="num">Pedido</th>
+              <th class="num">Vol. Bruto</th>
+              <th class="num">Lotes</th>
+              <th class="num">Horas</th>
+              <th class="num">Acción</th>
+            </tr>
+          </thead>
+          <tbody>${orderRows}</tbody>
+        </table>
+
+        <div class="summary-strip">
+          <div class="summary-pill">
+            <span>Volumen Bruto Total</span>
+            <strong>${fmtDec(totalGrossVol)} L</strong>
+          </div>
+          <div class="summary-pill">
+            <span>Lotes Totales</span>
+            <strong>${fmtInt(totalLots)} lotes</strong>
+          </div>
+          <div class="summary-pill">
+            <span>Horas Totales</span>
+            <strong>${fmtDec(totalHours)} h (${fmtDec(totalHours / 8)} turnos)</strong>
+          </div>
+        </div>
+
+        <div class="subgrid-2">
+          <div style="margin-bottom:1rem;">
+            <h3 style="font-size:0.82rem; color:var(--text-muted); text-transform:uppercase; margin-bottom:0.5rem;">
+              Materias Primas Consolidadas
+            </h3>
+            <table class="responsive-table">
+              <thead><tr><th>Ingrediente</th><th class="num">Total</th></tr></thead>
+              <tbody>${rawRows}</tbody>
+            </table>
+          </div>
+          <div>
+            <h3 style="font-size:0.82rem; color:var(--text-muted); text-transform:uppercase; margin-bottom:0.5rem;">
+              Empaques Consolidados
+            </h3>
+            <table class="responsive-table">
+              <thead><tr><th>Insumo</th><th class="num">Total</th></tr></thead>
+              <tbody>${packRows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    window.removeConsolidated = function(idx) {
+      consolidatedOrders.splice(idx, 1);
+      renderConsolidated();
+      showToast("Pedido eliminado del Plan Multi-SKU.");
+    };
+
+    /* ==========================================================================
+       8. CSV EXPORT (ACTIVE ORDER OR CONSOLIDATED PLAN)
+       ========================================================================== */
+    function exportCsv() {
+      if (activeTabId === "tab-multi" && consolidatedOrders.length > 0) {
+        const lines = [
+          ["Caobitos - Plan Consolidado Multi-SKU"],
+          ["SKU", "Unidades", "Volumen Bruto (L)", "Lotes", "Horas (h)"]
+        ];
+        consolidatedOrders.forEach(o => {
+          lines.push([`"Yogur ${o.flavorName} ${o.params.presentationLabel}"`, o.params.quantity, o.vGross.toFixed(2), o.lots, o.totalHours.toFixed(2)]);
+        });
+        downloadCsv(lines, "Caobitos_Plan_Consolidado.csv");
+        showToast("Plan Consolidado exportado a CSV.");
+        return;
+      }
+
+      if (!currentResult) {
+        showToast("Corrige los parámetros antes de exportar.");
+        return;
+      }
+
+      const r = currentResult;
+      const lines = [
+        ["Caobitos - Orden de Produccion"],
+        ["Sabor", r.flavorName, "Presentacion", r.params.presentationLabel],
+        ["Cantidad (uds)", r.params.quantity, "Merma Proceso (%)", r.params.processLoss],
+        ["Volumen Neto (L)", r.vNet.toFixed(2), "Volumen Bruto (L)", r.vGross.toFixed(2)],
+        ["Masa Bruta (kg)", r.mGross.toFixed(2), "Lotes", r.lots],
+        ["Horas Totales (h)", r.totalHours.toFixed(2), "Turnos (8h)", r.shifts8h.toFixed(2)],
+        [],
+        ["MATERIAS PRIMAS (BOM)"],
+        ["Ingrediente", "% p/p", "Total (kg)", "Equivalencia", "Por Lote (kg)"]
+      ];
+      r.bomItems.forEach(i => {
+        lines.push([`"${i.name}"`, i.pct.toFixed(2), i.kgTotal.toFixed(2), `"${i.equiv}"`, i.kgPerLot.toFixed(2)]);
+      });
+      lines.push([]);
+      lines.push(["EMPAQUES"]);
+      lines.push(["Insumo", "Pedido Neto", "Respaldo Merma", "Total a Comprar"]);
+      r.packagingItems.forEach(p => {
+        lines.push([`"${p.name}"`, p.net, p.backup, p.total]);
+      });
+
+      downloadCsv(lines, `Caobitos_${r.params.flavor}_${r.params.presentationLabel.replace(" ", "")}.csv`);
+      showToast("Orden de producción exportada a CSV.");
+    }
+
+    function downloadCsv(rows, filename) {
+      const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    /* ==========================================================================
+       9. EVENTS & INITIALIZATION
+       ========================================================================== */
+    function setFlavor(flavorKey) {
+      flavorInput.value = flavorKey;
+      document.body.setAttribute("data-flavor", flavorKey);
+      headerFlavorBadge.textContent = FLAVORS[flavorKey].name;
+      flavorBtns.forEach(btn => btn.classList.toggle("active", btn.dataset.flavor === flavorKey));
+      updateApp();
+    }
+
+    flavorBtns.forEach(btn => btn.addEventListener("click", () => setFlavor(btn.dataset.flavor)));
+
+    [presentationInput, quantityInput, processLossInput, packLossInput, tankCapacityInput, hoursPerLotInput]
+      .forEach(el => el.addEventListener("input", updateApp));
+
+    function loadDefaults(msg) {
+      presentationInput.value = VERIFIED_TEST_CASE.presentation;
+      quantityInput.value = VERIFIED_TEST_CASE.quantity;
+      processLossInput.value = VERIFIED_TEST_CASE.processLoss;
+      packLossInput.value = VERIFIED_TEST_CASE.packLoss;
+      tankCapacityInput.value = VERIFIED_TEST_CASE.tankCapacity;
+      hoursPerLotInput.value = VERIFIED_TEST_CASE.hoursPerLot;
+      setFlavor(VERIFIED_TEST_CASE.flavor);
+      if (msg) showToast(msg);
+    }
+
+    document.getElementById("btnLoadTest").addEventListener("click", () => {
+      loadDefaults("Caso de Prueba Verificado cargado (1,200 uds, Fresa, 500 mL).");
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      loadDefaults("Valores restablecidos.");
+    });
+
+    document.getElementById("btnAddConsolidated").addEventListener("click", () => {
+      if (!currentResult) {
+        showToast("Corrige los parámetros antes de agregar al plan.");
+        return;
+      }
+      consolidatedOrders.push(JSON.parse(JSON.stringify(currentResult)));
+      renderConsolidated();
+      showToast(`Agregado: Yogur ${currentResult.flavorName} ${currentResult.params.presentationLabel}.`);
+    });
+
+    btnClearConsolidated.addEventListener("click", () => {
+      consolidatedOrders = [];
+      renderConsolidated();
+      showToast("Plan Multi-SKU vaciado.");
+    });
+
+    document.getElementById("btnExportCsv").addEventListener("click", exportCsv);
+    document.getElementById("btnPrint").addEventListener("click", () => {
+      if (!currentResult) {
+        showToast("Corrige los parámetros antes de imprimir.");
+        return;
+      }
+      window.print();
+    });
+
+    // Init immediately (script is at end of body) + on DOMContentLoaded for safety
+    function bootApp() {
+      syncParamsVisibility();
+      updateApp();
+      renderConsolidated();
+    }
+    if (document.readyState === "loading") {
+      window.addEventListener("DOMContentLoaded", bootApp);
+    } else {
+      bootApp();
+    }
+  </script>
+</body>
+</html>
